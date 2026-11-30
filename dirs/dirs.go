@@ -1,36 +1,30 @@
 package dirs
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 )
-
-// UserConfigDir returns ~/.config on Linux, ~/Library/Application Support on macOS,
-// and %AppData% on Windows.
-func UserConfigDir() (string, error) {
-	return os.UserConfigDir()
-}
-
-// UserCacheDir returns ~/.cache on Linux, ~/Library/Caches on macOS,
-// and %LocalAppData% on Windows.
-func UserCacheDir() (string, error) {
-	return os.UserCacheDir()
-}
 
 // UserDataDir returns ~/.local/share on Linux, ~/Library/Application Support on macOS,
 // and %LocalAppData% on Windows.
 func UserDataDir() (string, error) {
 	switch runtime.GOOS {
 	case "windows":
-		if dir := os.Getenv("LOCALAPPDATA"); dir != "" {
+		if dir := os.Getenv("LOCALAPPDATA"); dir != "" && filepath.IsAbs(dir) {
 			return dir, nil
 		}
-		return os.UserConfigDir()
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(home, "AppData", "Local"), nil
 	case "darwin":
 		return os.UserConfigDir()
 	default: // Linux, BSD, etc.
-		if dir := os.Getenv("XDG_DATA_HOME"); dir != "" {
+		// XDG spec: relative values must be ignored, not resolved against the CWD.
+		if dir := os.Getenv("XDG_DATA_HOME"); dir != "" && filepath.IsAbs(dir) {
 			return dir, nil
 		}
 		home, err := os.UserHomeDir()
@@ -48,7 +42,8 @@ func UserStateDir() (string, error) {
 	case "windows", "darwin":
 		return UserDataDir()
 	default: // Linux, BSD, etc.
-		if dir := os.Getenv("XDG_STATE_HOME"); dir != "" {
+		// XDG spec: relative values must be ignored, not resolved against the CWD.
+		if dir := os.Getenv("XDG_STATE_HOME"); dir != "" && filepath.IsAbs(dir) {
 			return dir, nil
 		}
 		home, err := os.UserHomeDir()
@@ -59,13 +54,15 @@ func UserStateDir() (string, error) {
 	}
 }
 
-// UserRuntimeDir returns $XDG_RUNTIME_DIR on Linux (for sockets/pipes),
-// and falls back to os.TempDir() if unset or on other OSes.
+// UserRuntimeDir returns $XDG_RUNTIME_DIR when set (for sockets and pipes).
+// If it is unset, it falls back to a per-user directory under os.TempDir(); the
+// caller should create it with 0700 permissions before first use.
+// On Windows os.Getuid() is -1 for all users, but os.TempDir() is already
+// per-user there, so the shared "runtime--1" name is still private.
 func UserRuntimeDir() string {
-	if runtime.GOOS != "windows" && runtime.GOOS != "darwin" {
-		if dir := os.Getenv("XDG_RUNTIME_DIR"); dir != "" {
-			return dir
-		}
+	// XDG spec: relative values must be ignored, not resolved against the CWD.
+	if dir := os.Getenv("XDG_RUNTIME_DIR"); dir != "" && filepath.IsAbs(dir) {
+		return dir
 	}
-	return os.TempDir()
+	return filepath.Join(os.TempDir(), fmt.Sprintf("runtime-%d", os.Getuid()))
 }

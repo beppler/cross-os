@@ -20,7 +20,7 @@ go get go.beppler.dev.br/cross-os
 import "go.beppler.dev.br/cross-os/dirs"
 ```
 
-`dirs` extends Go's standard `os.UserConfigDir` and `os.UserCacheDir` with `UserDataDir`, `UserStateDir`, and `UserRuntimeDir`, following the XDG Base Directory Specification on Linux/BSD and native conventions on macOS and Windows.
+`dirs` provides `UserDataDir`, `UserStateDir`, and `UserRuntimeDir`, following the XDG Base Directory Specification on Linux/BSD and native conventions on macOS and Windows (the runtime dir follows XDG on all platforms, with a per-user temp-dir fallback).
 
 ### Usage
 
@@ -36,17 +36,11 @@ import (
 )
 
 func main() {
-	configDir, err := dirs.UserConfigDir()
-	if err != nil {
-		log.Fatal(err)
-	}
-
 	dataDir, err := dirs.UserDataDir()
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	fmt.Println("Config:", filepath.Join(configDir, "myapp", "config.json"))
 	fmt.Println("Data:  ", filepath.Join(dataDir, "myapp", "data.db"))
 }
 ```
@@ -55,11 +49,11 @@ func main() {
 
 | Function | Linux / BSD | macOS | Windows |
 | :--- | :--- | :--- | :--- |
-| `UserConfigDir()` | `$XDG_CONFIG_HOME` or `~/.config` | `~/Library/Application Support` | `%AppData%` |
 | `UserDataDir()` | `$XDG_DATA_HOME` or `~/.local/share` | `~/Library/Application Support` | `%LocalAppData%` |
 | `UserStateDir()` | `$XDG_STATE_HOME` or `~/.local/state` | `~/Library/Application Support` | `%LocalAppData%` |
-| `UserCacheDir()` | `$XDG_CACHE_HOME` or `~/.cache` | `~/Library/Caches` | `%LocalAppData%` |
-| `UserRuntimeDir()` | `$XDG_RUNTIME_DIR` or `os.TempDir()` | `os.TempDir()` | `os.TempDir()` |
+| `UserRuntimeDir()` | `$XDG_RUNTIME_DIR` or `os.TempDir()/runtime-<uid>` | same | same |
+
+For config and cache directories, use the standard `os.UserConfigDir` and `os.UserCacheDir`.
 
 ## License
 
