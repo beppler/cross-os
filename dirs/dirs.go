@@ -54,17 +54,15 @@ func UserStateDir() (string, error) {
 	}
 }
 
-// UserRuntimeDir returns $XDG_RUNTIME_DIR on Linux/BSD (for sockets and pipes).
+// UserRuntimeDir returns $XDG_RUNTIME_DIR when set (for sockets and pipes).
 // If it is unset, it falls back to a per-user directory under os.TempDir(); the
-// caller should create it with 0700 permissions before first use. On macOS and
-// Windows os.TempDir() is already per-user, so it is returned as-is.
+// caller should create it with 0700 permissions before first use.
+// On Windows os.Getuid() is -1 for all users, but os.TempDir() is already
+// per-user there, so the shared "runtime--1" name is still private.
 func UserRuntimeDir() string {
-	if runtime.GOOS != "windows" && runtime.GOOS != "darwin" {
-		// XDG spec: relative values must be ignored, not resolved against the CWD.
-		if dir := os.Getenv("XDG_RUNTIME_DIR"); dir != "" && filepath.IsAbs(dir) {
-			return dir
-		}
-		return filepath.Join(os.TempDir(), fmt.Sprintf("runtime-%d", os.Getuid()))
+	// XDG spec: relative values must be ignored, not resolved against the CWD.
+	if dir := os.Getenv("XDG_RUNTIME_DIR"); dir != "" && filepath.IsAbs(dir) {
+		return dir
 	}
-	return os.TempDir()
+	return filepath.Join(os.TempDir(), fmt.Sprintf("runtime-%d", os.Getuid()))
 }

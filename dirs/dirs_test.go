@@ -175,17 +175,6 @@ func TestUserStateDir(t *testing.T) {
 }
 
 func TestUserRuntimeDir(t *testing.T) {
-	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
-		t.Run("returns os.TempDir on Windows and macOS", func(t *testing.T) {
-			got := dirs.UserRuntimeDir()
-			want := os.TempDir()
-			if got != want {
-				t.Errorf("got %q, want %q", got, want)
-			}
-		})
-		return
-	}
-
 	t.Run("uses XDG_RUNTIME_DIR when set", func(t *testing.T) {
 		custom := "/run/user/1000"
 		t.Setenv("XDG_RUNTIME_DIR", custom)
