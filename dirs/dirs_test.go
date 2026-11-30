@@ -176,7 +176,8 @@ func TestUserStateDir(t *testing.T) {
 
 func TestUserRuntimeDir(t *testing.T) {
 	t.Run("uses XDG_RUNTIME_DIR when set", func(t *testing.T) {
-		custom := "/run/user/1000"
+		// Must be absolute on the current OS; "/run/user/..." is not on Windows.
+		custom := filepath.Join(os.TempDir(), "xdg-test-runtime")
 		t.Setenv("XDG_RUNTIME_DIR", custom)
 
 		got := dirs.UserRuntimeDir()
