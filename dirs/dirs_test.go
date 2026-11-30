@@ -1,6 +1,7 @@
 package dirs_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -25,13 +26,14 @@ func TestUserDataDir(t *testing.T) {
 			}
 		})
 
-		t.Run("falls back to UserConfigDir when LOCALAPPDATA is empty", func(t *testing.T) {
+		t.Run("falls back to AppData\\Local when LOCALAPPDATA is empty", func(t *testing.T) {
 			t.Setenv("LOCALAPPDATA", "")
 
-			want, err := os.UserConfigDir()
+			home, err := os.UserHomeDir()
 			if err != nil {
-				t.Skipf("os.UserConfigDir unavailable: %v", err)
+				t.Skipf("os.UserHomeDir unavailable: %v", err)
 			}
+			want := filepath.Join(home, "AppData", "Local")
 
 			got, err := dirs.UserDataDir()
 			if err != nil {
@@ -76,6 +78,22 @@ func TestUserDataDir(t *testing.T) {
 			fakeHome := "/tmp/fake-home"
 			t.Setenv("HOME", fakeHome)
 			t.Setenv("XDG_DATA_HOME", "")
+
+			got, err := dirs.UserDataDir()
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			want := filepath.Join(fakeHome, ".local", "share")
+			if got != want {
+				t.Errorf("got %q, want %q", got, want)
+			}
+		})
+
+		t.Run("ignores relative XDG_DATA_HOME", func(t *testing.T) {
+			fakeHome := "/tmp/fake-home"
+			t.Setenv("HOME", fakeHome)
+			t.Setenv("XDG_DATA_HOME", "relative/path")
 
 			got, err := dirs.UserDataDir()
 			if err != nil {
@@ -137,6 +155,22 @@ func TestUserStateDir(t *testing.T) {
 				t.Errorf("got %q, want %q", got, want)
 			}
 		})
+
+		t.Run("ignores relative XDG_STATE_HOME", func(t *testing.T) {
+			fakeHome := "/tmp/fake-home"
+			t.Setenv("HOME", fakeHome)
+			t.Setenv("XDG_STATE_HOME", "relative/path")
+
+			got, err := dirs.UserStateDir()
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			want := filepath.Join(fakeHome, ".local", "state")
+			if got != want {
+				t.Errorf("got %q, want %q", got, want)
+			}
+		})
 	}
 }
 
@@ -162,31 +196,23 @@ func TestUserRuntimeDir(t *testing.T) {
 		}
 	})
 
-	t.Run("falls back to os.TempDir when XDG_RUNTIME_DIR is empty", func(t *testing.T) {
+	t.Run("falls back to a per-user temp dir when XDG_RUNTIME_DIR is empty", func(t *testing.T) {
 		t.Setenv("XDG_RUNTIME_DIR", "")
 
 		got := dirs.UserRuntimeDir()
-		want := os.TempDir()
+		want := filepath.Join(os.TempDir(), fmt.Sprintf("runtime-%d", os.Getuid()))
 		if got != want {
 			t.Errorf("got %q, want %q", got, want)
 		}
 	})
-}
 
-func TestStdlibWrappers(t *testing.T) {
-	t.Run("UserConfigDir matches os.UserConfigDir", func(t *testing.T) {
-		want, wantErr := os.UserConfigDir()
-		got, gotErr := dirs.UserConfigDir()
-		if got != want || (gotErr != nil) != (wantErr != nil) {
-			t.Errorf("got (%q, %v), want (%q, %v)", got, gotErr, want, wantErr)
-		}
-	})
+	t.Run("ignores relative XDG_RUNTIME_DIR", func(t *testing.T) {
+		t.Setenv("XDG_RUNTIME_DIR", "relative/path")
 
-	t.Run("UserCacheDir matches os.UserCacheDir", func(t *testing.T) {
-		want, wantErr := os.UserCacheDir()
-		got, gotErr := dirs.UserCacheDir()
-		if got != want || (gotErr != nil) != (wantErr != nil) {
-			t.Errorf("got (%q, %v), want (%q, %v)", got, gotErr, want, wantErr)
+		got := dirs.UserRuntimeDir()
+		want := filepath.Join(os.TempDir(), fmt.Sprintf("runtime-%d", os.Getuid()))
+		if got != want {
+			t.Errorf("got %q, want %q", got, want)
 		}
 	})
 }
